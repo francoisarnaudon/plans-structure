@@ -1,0 +1,53 @@
+{
+ "projets": {
+  "centre-de-gestion-exe-go": {
+   "protege": true,
+   "nb": 12,
+   "nom": "CENTRE DE GESTION-EXE-GO",
+   "maj": "18/12/2026 15:50",
+   "statut": "en_cours"
+  },
+  "serene-exe-2027": {
+   "protege": true,
+   "nb": 28,
+   "nom": "SERENE - EXE - 2027",
+   "maj": "08/12/2026 15:55",
+   "statut": "en_cours"
+  },
+  "pharmacie": {
+   "protege": true,
+   "nb": 1,
+   "nom": "pharmacie",
+   "maj": "11/12/2026 11:44",
+   "statut": "en_cours"
+  },
+  "clos-de-la-paix": {
+   "protege": true,
+   "nb": 4,
+   "nom": "CLOS DE LA PAIX",
+   "maj": "11/12/2026 11:04",
+   "statut": "en_cours"
+  },
+  "aigue-vive-aps": {
+   "protege": true,
+   "nb": 3,
+   "nom": "AIGUE VIVE - APS",
+   "maj": "04/12/2026 22:43",
+   "statut": "en_cours"
+  },
+  "sakata-exe": {
+   "protege": true,
+   "nb": 13,
+   "nom": "SAKATA-EXE",
+   "maj": "10/12/2026 15:11",
+   "statut": "en_cours"
+  },
+  "serene-exe-2027-optimise": {
+   "protege": true,
+   "nb": 2,
+   "nom": "SERENE - EXE - 2027 optimise",
+   "maj": "18/11/2026 14:06",
+   "statut": "en_cours"
+  }
+ }
+}
