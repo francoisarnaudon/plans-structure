@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette 3D</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 13px "Segoe UI", Arial, sans-serif; background: #e9edf1; }
+  #vue { position: absolute; inset: 0; }
+  .panneau { position: absolute; background: rgba(255,255,255,.94); border-radius: 6px;
+             box-shadow: 0 1px 4px rgba(0,0,0,.25); padding: 10px 12px; }
+  #outils { top: 10px; left: 10px; width: 210px; max-height: calc(100% - 40px); overflow: auto; }
+  #outils h1 { font-size: 15px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+  #outils h1 span { flex: 1; }
+  #outils h1 b { font-size: 12px; color: #667; border: 1px solid #aab; border-radius: 4px; padding: 0 6px; }
+  #outils.reduit { width: auto; padding: 6px 10px; }
+  #outils.reduit h1 { margin: 0; }
+  #outils.reduit #corps { display: none; }
+  @media (max-height: 700px), (max-width: 800px) {
+    #outils { font-size: 12px; padding: 8px 10px; }
+    #outils h2 { margin-top: 8px; }
+    #aide { display: none; }
+  }
+  #outils h2 { font-size: 12px; margin: 12px 0 4px; color: #555; text-transform: uppercase; letter-spacing: .04em; }
+  #outils label { display: flex; align-items: center; gap: 6px; margin: 2px 0; cursor: pointer; }
+  .pastille { width: 12px; height: 12px; border-radius: 2px; border: 1px solid #0003; }
+  #coupe, .coupe-v input { width: 100%; }
+  .coupe-v { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+  .coupe-v span.ax { font-weight: 600; width: 14px; }
+  .coupe-v input { flex: 1; }
+  .coupe-v button { padding: 0 6px; margin: 0; }
+  .coupe-v small { width: 62px; text-align: right; color: #555; }
+  #niv { font-weight: 600; }
+  button { font: inherit; padding: 4px 8px; margin: 2px 2px 2px 0; border: 1px solid #aab; border-radius: 4px; background: #fff; cursor: pointer; }
+  button.actif { background: #2f6fb0; color: #fff; border-color: #2f6fb0; }
+  #info { top: 10px; right: 10px; width: 240px; display: none; }
+  #info table { border-collapse: collapse; width: 100%; }
+  #info td { padding: 2px 4px; vertical-align: top; }
+  #info td:first-child { color: #666; white-space: nowrap; }
+  #aide { bottom: 10px; left: 10px; font-size: 12px; color: #444; }
+  #cube { position: absolute; right: 8px; bottom: 46px; width: 130px; height: 130px; display: none; cursor: pointer; }
+  #cube canvas { display: block; }
+  @media (max-height: 700px), (max-width: 800px) { #cube { width: 100px; height: 100px; } }
+  #mesure { bottom: 10px; right: 10px; display: none; font-size: 15px; font-weight: 600; }
+  #coffre { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: #e9edf1; z-index: 20; }
+  #coffre.on { display: flex; }
+  #coffre .bloc { background: #fff; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.2); padding: 24px 28px; width: 320px; }
+  #coffre h2 { margin: 0 0 6px; font-size: 17px; }
+  #coffre p { margin: 0 0 14px; color: #555; }
+  #coffre input[type=password] { width: 100%; box-sizing: border-box; padding: 7px 9px; font: inherit; border: 1px solid #aab; border-radius: 4px; }
+  #coffre .ligne { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+  #coffre .err { color: #c03030; min-height: 18px; margin-top: 8px; font-size: 12px; }
+</style>
+</head>
+<body>
+<!-- (c) Francois Arnaudon : mention toujours visible, y compris sur une capture d'ecran -->
+<style>#cr-fa{position:fixed;left:50%;bottom:3px;transform:translateX(-50%);z-index:2147483647;pointer-events:none;user-select:none;font:600 11px "Segoe UI",Arial,sans-serif;color:#fff;background:rgba(20,24,30,.62);padding:1px 9px;border-radius:3px;white-space:nowrap}#fil-fa{position:fixed;inset:0;z-index:2147483646;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='260'%3E%3Ctext x='210' y='140' text-anchor='middle' transform='rotate%28-28 210 130%29' font-family='Segoe UI,Arial,sans-serif' font-size='17' font-weight='600' fill='gray' fill-opacity='0.13'%3E%C2%A9 Fran%C3%A7ois Arnaudon%3C/text%3E%3C/svg%3E")}</style>
+<div id="fil-fa" aria-hidden="true"></div><div id="cr-fa">© François Arnaudon – Structura · Reproduction et diffusion interdites sans accord</div>
+
+<div id="vue"></div>
+<div id="coffre"><form class="bloc" onsubmit="return false">
+  <h2>Maquette 3D</h2>
+  <p>Saisissez le mot de passe qui vous a été communiqué.</p>
+  <input type="password" id="cofMdp" autocomplete="current-password" placeholder="Mot de passe">
+  <div class="ligne"><label><input type="checkbox" id="cofMemo" checked> retenir</label>
+    <button id="cofOk" type="submit">Ouvrir</button></div>
+  <div class="err" id="cofErr"></div>
+</form></div>
+
+<div id="outils" class="panneau">
+  <h1 id="entete" title="Réduire / déplier le panneau"><span id="titre">Maquette 3D</span><b id="plier">&#9650;</b></h1>
+  <div id="corps">
+  <h2>Catégories</h2>
+  <div id="cats"></div>
+  <h2>Coupe horizontale</h2>
+  <input type="range" id="coupe" min="0" max="1000" value="1000">
+  <div>Coupé à <span id="niv">-</span></div>
+  <div id="btn-niv"></div>
+  <h2>Coupes verticales</h2>
+  <div class="coupe-v"><span class="ax">X</span><input type="range" id="coupe-x" min="0" max="1000" value="1000"><button id="inv-x" title="Garder l'autre côté">&#8644;</button><small id="val-x">-</small></div>
+  <div class="coupe-v"><span class="ax">Y</span><input type="range" id="coupe-y" min="0" max="1000" value="1000"><button id="inv-y" title="Garder l'autre côté">&#8644;</button><small id="val-y">-</small></div>
+  <button id="b-sans-coupe">Aucune coupe</button>
+  <h2>Outils</h2>
+  <button id="b-mesure">Mesurer</button>
+  <button id="b-aretes">Arêtes</button>
+  <button id="b-recentrer">Recentrer</button>
+  <button id="b-boite" title="Zone de coupe autour de l'élément sélectionné (cliquer un élément d'abord)">Boîte sélection</button>
+  <h2>Rechercher</h2>
+  <div class="coupe-v"><input type="search" id="rech" placeholder="Id Revit ou repère" style="flex:1;min-width:0;padding:3px 5px;font:inherit"><button id="b-rech">OK</button></div>
+  <div id="rech-res" style="font-size:12px;color:#555;min-height:16px"></div>
+  </div>
+</div>
+
+<div id="info" class="panneau"><table id="info-t"></table></div>
+<div id="mesure" class="panneau"></div>
+<div id="cube" title="Cliquer une face, une arête ou un coin : vue alignée sur la maquette"></div>
+<div id="aide" class="panneau">Clic gauche : tourner · clic droit : déplacer · molette : zoom · clic : identifier</div>
+
+<script src="three/three.min.js"></script>
+<script src="three/OrbitControls.js"></script>
+<script>
+// Dans le site, la page est ouverte en cadre (?cadre=1) : la visionneuse lui
+// envoie la maquette (deja dechiffree si le site est protege). Ouverte seule,
+// elle charge maquette3d.js elle-meme (site en clair uniquement).
+(function () {
+  if (/[?&]cadre=1/.test(location.search)) {
+    addEventListener('message', function (ev) {
+      if (ev.data && ev.data.maquette3d) afficher(ev.data.maquette3d);
+    });
+  } else {
+    // garde3d.js n'existe que pour un LIEN 3D SEUL protege par mot de passe
+    charger('garde3d.js', function () {
+      charger('maquette3d.js', function () {
+        if (window.GARDE3D && window.MAQUETTE3D_CHIFFRE) demanderMdp();
+        else afficher(window.MAQUETTE3D);
+      });
+    });
+  }
+  function charger(src, suite) {
+    var sc = document.createElement('script');
+    sc.src = src; sc.onload = suite; sc.onerror = suite;
+    document.head.appendChild(sc);
+  }
+})();
+
+// ---- coffre : PBKDF2-SHA256 + AES-256-GCM, memes regles que la visionneuse ----
+function b64oct(b) {
+  var s = atob(b), n = s.length, u = new Uint8Array(n);
+  for (var i = 0; i < n; i++) u[i] = s.charCodeAt(i);
+  return u;
+}
+function deriverCle(mdp) {
+  return crypto.subtle.importKey('raw', new TextEncoder().encode(mdp), 'PBKDF2', false, ['deriveBits'])
+    .then(function (base) {
+      return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: b64oct(GARDE3D.sel),
+        iterations: GARDE3D.it, hash: 'SHA-256' }, base, 256);
+    })
+    .then(function (brut) { return crypto.subtle.importKey('raw', brut, 'AES-GCM', false, ['decrypt']); });
+}
+function dechiffrer(b64, cle) {
+  var t = b64oct(b64);
+  return crypto.subtle.decrypt({ name: 'AES-GCM', iv: t.slice(0, 12) }, cle, t.slice(12))
+    .then(function (buf) { return new TextDecoder().decode(buf); });
+}
+function demanderMdp() {
+  var boite = document.getElementById('coffre'), champ = document.getElementById('cofMdp'),
+      err = document.getElementById('cofErr'), ok = document.getElementById('cofOk'),
+      memo = document.getElementById('cofMemo');
+  var CLE_LS = 'm3d_mdp_' + location.pathname;
+  boite.classList.add('on');
+  if (!(window.crypto && crypto.subtle)) {
+    err.textContent = 'Ouvrez cette page depuis son lien https.'; ok.disabled = true; return;
+  }
+  // Seul l'echec du jeton d'essai veut dire « mauvais mot de passe » : une
+  // erreur apres (maquette, WebGL absent, memoire) est affichee telle quelle,
+  // sinon le client croit a un mot de passe faux alors qu'il est bon.
+  function essayer(mdp) {
+    return deriverCle(mdp).then(function (cle) {
+      return dechiffrer(GARDE3D.essai, cle).then(function (j) {
+        if (j !== 'FrancoisAPP-visionneuse') throw new Error('mdp');
+        return { cle: cle, mdp: mdp };
+      });
+    });
+  }
+  function tenter(mdp, auto) {
+    ok.disabled = true; err.textContent = 'Vérification…';
+    var nu = mdp.replace(/^\s+|\s+$/g, '');   // espaces colles avec un copier-coller
+    essayer(mdp)['catch'](function (e) {
+      if (nu && nu !== mdp) return essayer(nu);
+      throw e;
+    }).then(function (r) {
+      try { if (memo.checked) localStorage.setItem(CLE_LS, r.mdp); else localStorage.removeItem(CLE_LS); } catch (e) {}
+      err.textContent = 'Ouverture de la maquette…';
+      return dechiffrer(MAQUETTE3D_CHIFFRE, r.cle).then(function (txt) {
+        try {
+          afficher(JSON.parse(txt));
+          boite.classList.remove('on');
+        } catch (ex) {
+          dejaAffiche = false;
+          ok.disabled = false;
+          err.textContent = 'Mot de passe correct, mais la 3D ne peut pas s’afficher sur cet appareil'
+            + ' (' + (ex && ex.message ? ex.message : ex) + '). Essayez sur un ordinateur avec Chrome, Edge ou Firefox à jour.';
+        }
+      }, function () {
+        ok.disabled = false;
+        err.textContent = 'Mot de passe correct, mais les données 3D sont illisibles : rechargez la page (Ctrl+F5).';
+      });
+    }, function () {
+      ok.disabled = false;
+      err.textContent = auto ? '' : 'Mot de passe incorrect.';
+      if (auto) { try { localStorage.removeItem(CLE_LS); } catch (e) {} }
+      champ.focus();
+    });
+  }
+  ok.onclick = function () { if (champ.value) tenter(champ.value, false); };
+  var retenu = null;
+  try { retenu = localStorage.getItem(CLE_LS); } catch (e) {}
+  if (retenu) tenter(retenu, true); else setTimeout(function () { champ.focus(); }, 50);
+}
+var dejaAffiche = false;
+function afficher(D) {
+  if (dejaAffiche) return;
+  if (!D) { document.body.innerHTML = '<p style="padding:20px">Maquette 3D absente ou protégée : ouvrez-la depuis la visionneuse.</p>'; return; }
+  dejaAffiche = true;
+
+  // --- panneau repliable (memorise ; replie d'office sur petit ecran) ---
+  var panneau = document.getElementById('outils'), plier = document.getElementById('plier');
+  function replier(oui) {
+    panneau.classList.toggle('reduit', oui);
+    plier.innerHTML = oui ? '&#9660;' : '&#9650;';
+    try { localStorage.setItem('m3d_reduit', oui ? '1' : '0'); } catch (e) {}
+  }
+  var memo = null;
+  try { memo = localStorage.getItem('m3d_reduit'); } catch (e) {}
+  replier(memo === null ? (innerHeight < 700 || innerWidth < 800) : memo === '1');
+  document.getElementById('entete').onclick = function () {
+    replier(!panneau.classList.contains('reduit'));
+  };
+  document.getElementById('titre').textContent = D.projet;
+  document.title = D.projet + ' - Maquette 3D';
+
+  var COULEURS = { 'Murs': 0xd9d4cb, 'Sols': 0xb9bec4, 'Toits': 0xb5654a, 'Poteaux': 0x9fa8b3,
+    'Poutres': 0x9fa8b3, 'Fondations': 0x8c8f80, 'Escaliers': 0xc8c0b0, 'Portes': 0x8a5a3a,
+    'Fenetres': 0x7fb0d8, 'Modeles generiques': 0xc0b0d0 };
+
+  function dec(b64, Type) {
+    var s = atob(b64), n = s.length, u = new Uint8Array(n);
+    for (var i = 0; i < n; i++) u[i] = s.charCodeAt(i);
+    return new Type(u.buffer);
+  }
+
+  // --- scene (Z en haut, comme Revit) ---
+  var hote = document.getElementById('vue');
+  var rendu = new THREE.WebGLRenderer({ antialias: true });
+  rendu.setPixelRatio(window.devicePixelRatio);
+  rendu.localClippingEnabled = true;
+  hote.appendChild(rendu.domElement);
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xe9edf1);
+  THREE.Object3D.DefaultUp.set(0, 0, 1);
+  var cam = new THREE.PerspectiveCamera(40, 1, 0.1, 5000);
+  cam.up.set(0, 0, 1);
+  var ctrl = new THREE.OrbitControls(cam, rendu.domElement);
+  ctrl.enableDamping = true;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a80, 0.75));
+  var soleil = new THREE.DirectionalLight(0xffffff, 0.55);
+  soleil.position.set(-60, -90, 120);
+  scene.add(soleil);
+
+  var E = D.emprise, zmin = E[2], zmax = E[5];
+  var plan = new THREE.Plane(new THREE.Vector3(0, 0, -1), zmax + 1);
+  var planX = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1e6);
+  var planY = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e6);
+  // zone de coupe (« boite ») : 6 plans AJOUTES a la liste seulement quand la boite
+  // est active (chaque plan coute a chaque pixel ; la liste est partagee par les materiaux)
+  var boitePl = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(function (n) {
+    return new THREE.Plane(new THREE.Vector3().fromArray(n), 1e6); });
+  var plans = [plan, planX, planY];
+
+  var groupes = [];   // {nom, mesh, aretes, elements}
+  var cats = document.getElementById('cats');
+  D.categories.forEach(function (c) {
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(dec(c.pos, Float32Array), 3));
+    g.setIndex(new THREE.BufferAttribute(dec(c.idx, Uint32Array), 1));
+    var nonIdx = g.toNonIndexed();          // normales a plat : faces nettes
+    nonIdx.computeVertexNormals();
+    var coul = COULEURS[c.nom] || 0xcccccc;
+    // faces orientees vers l'exterieur a l'export : l'ENDROIT prend la couleur,
+    // l'ENVERS (visible seulement dans une coupe) est noir plein
+    var mat = new THREE.MeshLambertMaterial({ color: coul, side: THREE.FrontSide,
+      clippingPlanes: plans, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    var mesh = new THREE.Mesh(nonIdx, mat);
+    mesh.add(new THREE.Mesh(nonIdx, new THREE.MeshBasicMaterial({ color: 0x111111,
+      side: THREE.BackSide, clippingPlanes: plans, polygonOffset: true,
+      polygonOffsetFactor: 1, polygonOffsetUnits: 1 })));
+    var aretes = new THREE.LineSegments(new THREE.EdgesGeometry(nonIdx, 25),
+      new THREE.LineBasicMaterial({ color: 0x3a3a3a, clippingPlanes: plans }));
+    aretes.visible = false;               // arêtes masquées par défaut
+    scene.add(mesh); scene.add(aretes);
+    var gr = { nom: c.nom, mesh: mesh, aretes: aretes, elements: c.elements };
+    mesh.userData.groupe = gr;
+    groupes.push(gr);
+    var lab = document.createElement('label');
+    lab.innerHTML = '<input type="checkbox" checked><span class="pastille" style="background:#' +
+      ('00000' + coul.toString(16)).slice(-6) + '"></span>' + c.nom + ' <small>(' + c.elements.length + ')</small>';
+    lab.firstChild.onchange = function () {
+      mesh.visible = this.checked; aretes.visible = this.checked && aretesOn;
+    };
+    cats.appendChild(lab);
+  });
+
+  // --- coupes PLEINES : un « bouchon » sur chaque plan de coupe actif ---
+  // L'envers noir ne suffit pas quand un element est coupe devant ET derriere
+  // (boite vue de face : on voyait a travers). Pour chaque plan, le stencil compte
+  // les faces de la maquette (envers +1, endroit -1) coupees par CE plan seul :
+  // non nul = on est dans la matiere -> on peint le plan, limite par les autres plans.
+  var tousPlans = [plan, planX, planY].concat(boitePl), bouchons = [];
+  var tailleB = 4 * Math.max(E[3] - E[0], E[4] - E[1], zmax - zmin, 10);
+  tousPlans.forEach(function (pl, i) {
+    var grpS = new THREE.Group();   // PAS de renderOrder sur le groupe : il passerait devant celui des meshes
+    function matS(cote, op) {
+      return new THREE.MeshBasicMaterial({ side: cote, clippingPlanes: [pl], depthWrite: false,
+        depthTest: false, colorWrite: false, stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc,
+        stencilFail: op, stencilZFail: op, stencilZPass: op });
+    }
+    var mArr = matS(THREE.BackSide, THREE.IncrementWrapStencilOp),
+        mAv = matS(THREE.FrontSide, THREE.DecrementWrapStencilOp), liens = [];
+    groupes.forEach(function (gr) {
+      var a = new THREE.Mesh(gr.mesh.geometry, mArr), b = new THREE.Mesh(gr.mesh.geometry, mAv);
+      a.renderOrder = b.renderOrder = i + 1;
+      grpS.add(a); grpS.add(b); liens.push([gr, a, b]);
+    });
+    scene.add(grpS);
+    var autres = [];
+    var cap = new THREE.Mesh(new THREE.PlaneGeometry(tailleB, tailleB),
+      new THREE.MeshBasicMaterial({ color: 0x1a1a1a, side: THREE.DoubleSide, clippingPlanes: autres,
+        stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc,
+        stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp,
+        stencilZPass: THREE.ReplaceStencilOp }));
+    cap.renderOrder = i + 1.1;
+    cap.onAfterRender = function (r) { r.clearStencil(); };
+    scene.add(cap);
+    bouchons.push({ pl: pl, grp: grpS, liens: liens, cap: cap, autres: autres });
+  });
+  function majBouchons() {
+    bouchons.forEach(function (b) {
+      var pl = b.pl, actif = plans.indexOf(pl) >= 0 && Math.abs(pl.constant) < 1e5 &&
+        !(pl === plan && pl.constant > zmax);
+      b.grp.visible = b.cap.visible = actif;
+      if (!actif) return;
+      b.liens.forEach(function (l) { l[1].visible = l[2].visible = l[0].mesh.visible; });
+      b.autres.length = 0;
+      plans.forEach(function (p) { if (p !== pl) b.autres.push(p); });
+      // plan centre sur la maquette (projection de l'origine), face tournee selon la normale
+      pl.projectPoint(new THREE.Vector3(0, 0, (zmin + zmax) / 2), b.cap.position);
+      b.cap.lookAt(b.cap.position.x - pl.normal.x, b.cap.position.y - pl.normal.y,
+                   b.cap.position.z - pl.normal.z);
+    });
+  }
+
+  // --- coupe horizontale ---
+  var curseur = document.getElementById('coupe'), txtNiv = document.getElementById('niv');
+  function zDuCurseur() { return zmin + (zmax + 0.5 - zmin) * curseur.value / 1000; }
+  function majCoupe(z) {
+    plan.constant = z;
+    txtNiv.textContent = z >= zmax ? 'aucune coupe' : (z >= 0 ? '+' : '') + z.toFixed(2) + ' m';
+  }
+  curseur.oninput = function () { majCoupe(zDuCurseur()); };
+  majCoupe(zmax + 1);
+  var bn = document.getElementById('btn-niv');
+  D.niveaux.forEach(function (n) {
+    var b = document.createElement('button');
+    b.textContent = n[1];
+    b.title = 'Couper 1,20 m au-dessus de ' + n[1] + ' (' + n[0].toFixed(2) + ')';
+    b.onclick = function () {
+      var z = n[0] + 1.2;
+      curseur.value = Math.max(0, Math.min(1000, (z - zmin) / (zmax + 0.5 - zmin) * 1000));
+      majCoupe(z);
+    };
+    bn.appendChild(b);
+  });
+  var bt = document.createElement('button'); bt.textContent = 'Tout';
+  bt.onclick = function () { curseur.value = 1000; majCoupe(zmax + 1); };
+  bn.appendChild(bt);
+
+  // --- coupes verticales X / Y : curseur au bout = pas de coupe ; ⇄ = garder l'autre cote ---
+  function coupeVerticale(ax, pl, mini, maxi) {
+    var cur = document.getElementById('coupe-' + ax), val = document.getElementById('val-' + ax);
+    var sens = -1;     // -1 : garde ce qui est avant le plan ; +1 : ce qui est apres
+    function maj() {
+      if (+cur.value >= 1000) { pl.constant = 1e6; val.textContent = 'aucune'; return; }
+      var v = mini - 0.5 + (maxi - mini + 1) * cur.value / 1000;
+      pl.normal.set(ax === 'x' ? sens : 0, ax === 'y' ? sens : 0, 0);
+      pl.constant = -sens * v;
+      val.textContent = (v >= 0 ? '+' : '') + v.toFixed(2) + ' m';
+    }
+    cur.oninput = maj;
+    document.getElementById('inv-' + ax).onclick = function () {
+      sens = -sens;
+      if (+cur.value >= 1000) cur.value = 500;   // une coupe visible tout de suite
+      maj();
+    };
+    maj();
+    return function () { cur.value = 1000; sens = -1; maj(); };
+  }
+  var razX = coupeVerticale('x', planX, E[0], E[3]);
+  var razY = coupeVerticale('y', planY, E[1], E[4]);
+  document.getElementById('b-sans-coupe').onclick = function () {
+    razX(); razY(); curseur.value = 1000; majCoupe(zmax + 1); retirerBoite();
+  };
+
+  // --- boite autour de la selection (zone de coupe de Revit) ---
+  // Cadre bleu visible + 6 fleches (une par face) : tirer une fleche pousse ou
+  // recule cette face seule, comme les poignees de la zone de coupe de Revit.
+  var bB = document.getElementById('b-boite'), boiteOn = false, selCourante = null, MARGE_BOITE = 1.0;
+  var boiteB = new THREE.Box3(), BLEU = 0x1f6fd0, BLEU_VIF = 0x49a3ff;
+  var cadreBoite = new THREE.Box3Helper(boiteB, BLEU);
+  cadreBoite.material.depthTest = false; cadreBoite.material.transparent = true;
+  cadreBoite.renderOrder = 13; cadreBoite.visible = false; scene.add(cadreBoite);
+  var geoFleche = new THREE.ConeGeometry(0.45, 1.3, 20).translate(0, 1.05, 0);
+  var poignees = [0, 1, 2, 3, 4, 5].map(function (k) {
+    var ax = k >> 1, s = (k & 1) ? 1 : -1, d = new THREE.Vector3();
+    d.setComponent(ax, s);
+    var m = new THREE.Mesh(geoFleche, new THREE.MeshBasicMaterial({ color: BLEU, depthTest: false, transparent: true }));
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+    m.renderOrder = 14; m.visible = false; m.userData = { ax: ax, s: s, dir: d };
+    scene.add(m);
+    return m;
+  });
+  function appliquerBoite() {
+    boitePl[0].constant = -boiteB.min.x; boitePl[1].constant = boiteB.max.x;
+    boitePl[2].constant = -boiteB.min.y; boitePl[3].constant = boiteB.max.y;
+    boitePl[4].constant = -boiteB.min.z; boitePl[5].constant = boiteB.max.z;
+  }
+  function majPoignees() {        // au centre de chaque face, taille constante a l'ecran
+    if (!boiteOn) return;
+    var c = boiteB.getCenter(new THREE.Vector3());
+    poignees.forEach(function (m) {
+      var u = m.userData;
+      m.position.copy(c).setComponent(u.ax, u.s > 0 ? boiteB.max.getComponent(u.ax) : boiteB.min.getComponent(u.ax));
+      m.scale.setScalar(cam.position.distanceTo(m.position) * 0.022);
+    });
+  }
+  function retirerBoite() {
+    plans.length = 3; finTirage();
+    cadreBoite.visible = false; poignees.forEach(function (m) { m.visible = false; });
+    boiteOn = false; bB.classList.remove('actif'); bB.textContent = 'Boîte sélection';
+  }
+  bB.onclick = function () {
+    if (boiteOn) { retirerBoite(); return; }
+    if (!selCourante) { bB.textContent = 'Cliquez un élément…'; setTimeout(function () { if (!boiteOn) bB.textContent = 'Boîte sélection'; }, 1800); return; }
+    boiteB.copy(cadrerSur(selCourante.gr, selCourante.e)).expandByScalar(MARGE_BOITE);
+    appliquerBoite();
+    plans.length = 3; Array.prototype.push.apply(plans, boitePl);
+    cadreBoite.visible = true; poignees.forEach(function (m) { m.visible = true; });
+    boiteOn = true; bB.classList.add('actif'); bB.textContent = 'Retirer la boîte';
+  };
+  // tirage d'une fleche : la face suit la souris le long de son axe
+  var rayP = new THREE.Raycaster(), sourisP = new THREE.Vector2(), tirage = null, survolee = null;
+  function rayonP(ev) {
+    var r = rendu.domElement.getBoundingClientRect();
+    sourisP.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    rayP.setFromCamera(sourisP, cam);
+    return rayP.ray;
+  }
+  function poigneeSous(ev) {
+    if (!boiteOn) return null;
+    rayonP(ev);
+    var h = rayP.intersectObjects(poignees, false);
+    return h.length ? h[0].object : null;
+  }
+  function paramSurAxe(ray, p0, d) {   // abscisse sur la droite p0 + t.d la plus proche du rayon
+    var w = p0.clone().sub(ray.origin), b = d.dot(ray.direction), den = 1 - b * b;
+    if (den < 1e-4) return null;        // on regarde dans l'axe : pas de tirage possible
+    return (b * ray.direction.dot(w) - d.dot(w)) / den;
+  }
+  function eclairer(m) {
+    if (survolee === m) return;
+    if (survolee) survolee.material.color.setHex(BLEU);
+    survolee = m;
+    if (m) m.material.color.setHex(BLEU_VIF);
+    rendu.domElement.style.cursor = m ? (tirage ? 'grabbing' : 'grab') : '';
+  }
+  function finTirage() {
+    if (!tirage) return;
+    try { rendu.domElement.releasePointerCapture(tirage.id); } catch (e) {}
+    tirage = null; ctrl.enabled = true; eclairer(null);
+  }
+  rendu.domElement.addEventListener('pointerdown', function (ev) {
+    if (ev.button !== 0) return;
+    var m = poigneeSous(ev);
+    if (!m) return;
+    ev.stopImmediatePropagation(); ev.preventDefault();
+    bas = null;
+    var u = m.userData, p0 = m.position.clone(), t0 = paramSurAxe(rayP.ray, p0, u.dir);
+    if (t0 === null) return;
+    ctrl.enabled = false;
+    tirage = { m: m, p0: p0, t0: t0, id: ev.pointerId,
+      v0: (u.s > 0 ? boiteB.max : boiteB.min).getComponent(u.ax) };
+    try { rendu.domElement.setPointerCapture(ev.pointerId); } catch (e) {}
+    eclairer(m); rendu.domElement.style.cursor = 'grabbing';
+  }, true);
+  rendu.domElement.addEventListener('pointermove', function (ev) {
+    if (!tirage) { if (boiteOn && !ev.buttons) eclairer(poigneeSous(ev)); return; }
+    ev.stopImmediatePropagation();
+    var u = tirage.m.userData, t = paramSurAxe(rayonP(ev), tirage.p0, u.dir);
+    if (t === null) return;
+    var v = tirage.v0 + u.s * (t - tirage.t0);
+    if (u.s > 0) boiteB.max.setComponent(u.ax, Math.max(v, boiteB.min.getComponent(u.ax) + 0.1));
+    else boiteB.min.setComponent(u.ax, Math.min(v, boiteB.max.getComponent(u.ax) - 0.1));
+    appliquerBoite();
+  }, true);
+  rendu.domElement.addEventListener('pointerup', function (ev) {
+    if (!tirage) return;
+    ev.stopImmediatePropagation(); bas = null; finTirage();
+  }, true);
+
+  // --- arêtes ---
+  var aretesOn = false, bA = document.getElementById('b-aretes');
+  bA.onclick = function () {
+    aretesOn = !aretesOn; bA.classList.toggle('actif', aretesOn);
+    groupes.forEach(function (g) { g.aretes.visible = aretesOn && g.mesh.visible; });
+  };
+
+  // --- cadrage ---
+  function recentrer() {
+    animPivot = null;
+    var dx = E[3] - E[0], dy = E[4] - E[1], r = Math.max(dx, dy, zmax - zmin);
+    ctrl.target.set(0, 0, (zmin + zmax) / 2);
+    cam.position.set(-r * 0.9, -r * 1.1, zmax + r * 0.7);
+    ctrl.update();
+  }
+  document.getElementById('b-recentrer').onclick = recentrer;
+
+  // --- recherche par identifiant Revit ou par repère (Entrée = suivant) ---
+  var champR = document.getElementById('rech'), resR = document.getElementById('rech-res');
+  var trouves = [], rang = -1, derniere = null;
+  function chercher() {
+    var q = champR.value.trim();
+    if (!q) { resR.textContent = ''; return; }
+    if (q !== derniere) {
+      derniere = q; rang = -1; trouves = [];
+      var ql = q.toLowerCase(), approx = [];
+      groupes.forEach(function (gr) {
+        gr.elements.forEach(function (e) {
+          var m = (e[3].m || '').toLowerCase();
+          if (String(e[0]) === q || m === ql) trouves.push([gr, e]);
+          else if (m && m.indexOf(ql) >= 0) approx.push([gr, e]);
+        });
+      });
+      if (!trouves.length) trouves = approx;
+    }
+    if (!trouves.length) { resR.textContent = 'Aucun élément « ' + q + ' »'; surligner(null, null); return; }
+    rang = (rang + 1) % trouves.length;
+    var t = trouves[rang];
+    t[0].mesh.visible = true;
+    var boite = cadrerSur(t[0], t[1]), cache = '';
+    // element entierement retire par une coupe : on enleve les coupes
+    var c = boite.getCenter(new THREE.Vector3());
+    if (!plans.every(function (pl) { return pl.distanceToPoint(c) >= -1e-3; })) {
+      razX(); razY(); curseur.value = 1000; majCoupe(zmax + 1); retirerBoite();
+      cache = ' (coupes retirées)';
+    }
+    surligner(t[0], t[1]);
+    resR.textContent = (trouves.length > 1 ? (rang + 1) + ' / ' + trouves.length + ' (Entrée = suivant) · ' : '') +
+      t[0].nom + (t[1][3].m ? ' ' + t[1][3].m : '') + cache;
+  }
+  function cadrerSur(gr, e) {
+    animPivot = null;
+    var a = gr.mesh.geometry.attributes.position.array, b = new THREE.Box3();
+    var v = new THREE.Vector3();
+    for (var i = e[1] * 9; i < (e[1] + e[2]) * 9; i += 3) b.expandByPoint(v.set(a[i], a[i + 1], a[i + 2]));
+    var c = b.getCenter(new THREE.Vector3()), r = Math.max(b.getSize(new THREE.Vector3()).length(), 2);
+    var dir = cam.position.clone().sub(ctrl.target).normalize();
+    ctrl.target.copy(c);
+    cam.position.copy(c).add(dir.multiplyScalar(r * 2.2 + 4));
+    ctrl.update();
+    return b;
+  }
+  document.getElementById('b-rech').onclick = chercher;
+  champR.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') chercher(); });
+  champR.addEventListener('input', function () { derniere = null; });
+  recentrer();
+
+  // --- identification / mesure ---
+  var ray = new THREE.Raycaster(), souris = new THREE.Vector2();
+  var surbrillance = null, info = document.getElementById('info'), infoT = document.getElementById('info-t');
+  var modeMesure = false, pts = [], marques = [], bM = document.getElementById('b-mesure'),
+      boiteM = document.getElementById('mesure');
+  bM.onclick = function () {
+    modeMesure = !modeMesure; bM.classList.toggle('actif', modeMesure);
+    viderMesure(); boiteM.style.display = modeMesure ? 'block' : 'none';
+    boiteM.textContent = 'Cliquez un point (altitude NGF) ou 2 points (distance)';
+  };
+  // Echap : quitte le mode Mesurer (sinon annule la selection), comme Revit
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape' || ev.target === champR) return;
+    if (modeMesure) bM.onclick(); else if (selCourante) surligner(null, null);
+  });
+  function viderMesure() {
+    marques.forEach(function (m) { scene.remove(m); }); marques = []; pts = [];
+    etiqM.forEach(function (o) { o.d.remove(); }); etiqM = [];
+    if (!modeMesure) montrerSigne(null);
+  }
+
+  function viser(ev) {
+    var r = rendu.domElement.getBoundingClientRect();
+    souris.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+    souris.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+    ray.setFromCamera(souris, cam);
+    var cibles = groupes.filter(function (g) { return g.mesh.visible; }).map(function (g) { return g.mesh; });
+    // le noir d'une coupe est l'envers des faces : il doit aussi se cliquer
+    cibles.forEach(function (m) { m.material.side = THREE.DoubleSide; });
+    var hits = ray.intersectObjects(cibles, false);
+    cibles.forEach(function (m) { m.material.side = THREE.FrontSide; });
+    for (var i = 0; i < hits.length; i++) {
+      var garde = plans.every(function (pl) { return pl.distanceToPoint(hits[i].point) >= -1e-4; });
+      if (garde) return hits[i];
+    }
+    return null;
+  }
+
+  function elementDe(gr, tri) {      // recherche dichotomique sur [id, debut, nb, info]
+    var a = 0, b = gr.elements.length - 1;
+    while (a <= b) {
+      var m = (a + b) >> 1, e = gr.elements[m];
+      if (tri < e[1]) b = m - 1; else if (tri >= e[1] + e[2]) a = m + 1; else return e;
+    }
+    return null;
+  }
+
+  function surligner(gr, e) {
+    if (surbrillance) { scene.remove(surbrillance); surbrillance = null; }
+    selCourante = e ? { gr: gr, e: e } : null;
+    if (!e) { info.style.display = 'none'; return; }
+    var src = gr.mesh.geometry.attributes.position.array;
+    var sub = src.slice(e[1] * 9, (e[1] + e[2]) * 9);
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(sub, 3));
+    surbrillance = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffa000, side: THREE.DoubleSide,
+      transparent: true, opacity: 0.75, depthTest: false, clippingPlanes: plans }));
+    surbrillance.renderOrder = 10;
+    scene.add(surbrillance);
+    var i = e[3];
+    infoT.innerHTML = [['Catégorie', gr.nom], ['Type', i.t], ['Repère', i.m || '-'],
+      ['Niveau', i.n || '-'], ['Id Revit', e[0]]].map(function (l) {
+      return '<tr><td>' + l[0] + '</td><td>' + String(l[1]).replace(/</g, '&lt;') + '</td></tr>';
+    }).join('');
+    info.style.display = 'block';
+  }
+
+  // --- accroches (comme Revit) : extremite (carre), milieu (triangle), sur arete (croix) ---
+  // Aretes « vives » de l'element vise (angle > 20 deg entre faces, ou bord libre),
+  // calculees une fois par element ; recherche en pixels ecran autour de la souris.
+  var cacheAretes = {}, NGF0 = D.ngf0 || 0;
+  function aretesElem(gr, e) {
+    var cle = gr.nom + ':' + e[0];
+    if (cacheAretes[cle]) return cacheAretes[cle];
+    var a = gr.mesh.geometry.attributes.position.array, carte = {}, res = [];
+    var p = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], n = new THREE.Vector3(),
+        u = new THREE.Vector3(), w = new THREE.Vector3();
+    function k(v) { return Math.round(v.x * 500) + ',' + Math.round(v.y * 500) + ',' + Math.round(v.z * 500); }
+    for (var t = e[1]; t < e[1] + e[2]; t++) {
+      for (var j = 0; j < 3; j++) p[j].fromArray(a, t * 9 + j * 3);
+      n.crossVectors(u.subVectors(p[1], p[0]), w.subVectors(p[2], p[0]));
+      if (n.lengthSq() < 1e-12) continue;
+      n.normalize();
+      for (j = 0; j < 3; j++) {
+        var A = p[j], B = p[(j + 1) % 3], ka = k(A), kb = k(B);
+        var c = ka < kb ? ka + '|' + kb : kb + '|' + ka;
+        if (!carte[c]) carte[c] = { a: A.clone(), b: B.clone(), n: [] };
+        carte[c].n.push(n.clone());
+      }
+    }
+    for (var c2 in carte) {
+      var r = carte[c2];
+      if (r.n.length === 1 || r.n[0].dot(r.n[1]) < 0.94) res.push([r.a, r.b]);
+    }
+    return (cacheAretes[cle] = res);
+  }
+  function versEcran(v) {
+    var r = rendu.domElement.getBoundingClientRect(), q = v.clone().project(cam);
+    return { x: (q.x + 1) / 2 * r.width, y: (1 - q.y) / 2 * r.height, z: q.z };
+  }
+  function garde(v) { return plans.every(function (pl) { return pl.distanceToPoint(v) >= -1e-3; }); }
+  function accrocher(ev) {
+    var h = viser(ev);
+    if (!h) return null;
+    var gr = h.object.userData.groupe, e = elementDe(gr, h.faceIndex);
+    var out = { point: h.point.clone(), type: 'face' };
+    if (!e) return out;
+    var r = rendu.domElement.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+    var best = null, dBest = 13;
+    function essai(v, type, seuil) {
+      var s = versEcran(v);
+      if (s.z > 1) return;
+      var d = Math.hypot(s.x - mx, s.y - my);
+      if (d < Math.min(dBest, seuil) && garde(v)) { best = { point: v.clone(), type: type }; dBest = d; }
+    }
+    var ar = aretesElem(gr, e), mil = new THREE.Vector3();
+    ar.forEach(function (s) { essai(s[0], 'extremite', 13); essai(s[1], 'extremite', 13); });
+    if (!best) ar.forEach(function (s) { essai(mil.addVectors(s[0], s[1]).multiplyScalar(0.5), 'milieu', 11); });
+    if (!best) ar.forEach(function (s) {     // point le plus proche sur l'arete (en ecran)
+      var A = versEcran(s[0]), B = versEcran(s[1]), dx = B.x - A.x, dy = B.y - A.y, L = dx * dx + dy * dy;
+      if (L < 1) return;
+      var t = Math.max(0, Math.min(1, ((mx - A.x) * dx + (my - A.y) * dy) / L));
+      essai(new THREE.Vector3().lerpVectors(s[0], s[1], t), 'arete', 8);
+    });
+    return best || out;
+  }
+  var signe = document.createElement('div');
+  signe.style.cssText = 'position:absolute;pointer-events:none;display:none;z-index:5;' +
+    'font:11px Segoe UI,Arial;color:#c01818;white-space:nowrap';
+  hote.appendChild(signe);
+  var FORMES = {
+    extremite: '<svg width="14" height="14"><rect x="2" y="2" width="10" height="10" fill="none" stroke="#c01818" stroke-width="2"/></svg>',
+    milieu: '<svg width="14" height="14"><polygon points="7,1 13,12 1,12" fill="none" stroke="#c01818" stroke-width="2"/></svg>',
+    arete: '<svg width="14" height="14"><path d="M2 2L12 12M12 2L2 12" stroke="#c01818" stroke-width="2"/></svg>',
+    face: '<svg width="14" height="14"><circle cx="7" cy="7" r="3" fill="#c01818"/></svg>' };
+  var NOMS = { extremite: 'Extrémité', milieu: 'Milieu', arete: 'Sur arête', face: 'Sur face' };
+  function ngf(v) { var z = v.z + NGF0; return (z >= 0 ? '+' : '') + z.toFixed(2) + ' NGF'; }
+  function montrerSigne(a) {
+    if (!a) { signe.style.display = 'none'; return; }
+    var s = versEcran(a.point);
+    signe.style.left = (s.x - 7) + 'px'; signe.style.top = (s.y - 7) + 'px';
+    signe.innerHTML = FORMES[a.type] + '<span style="position:absolute;left:18px;top:-2px;background:rgba(255,255,255,.85);padding:0 3px;border-radius:3px">' +
+      NOMS[a.type] + ' · ' + ngf(a.point) + '</span>';
+    signe.style.display = 'block';
+  }
+  var survolM = null, attenteM = false;
+  rendu.domElement.addEventListener('pointermove', function (ev) {
+    if (!modeMesure || ev.buttons) { if (signe.style.display !== 'none') montrerSigne(null); return; }
+    survolM = ev;
+    if (attenteM) return;
+    attenteM = true;
+    requestAnimationFrame(function () { attenteM = false; montrerSigne(accrocher(survolM)); });
+  });
+  rendu.domElement.addEventListener('pointerleave', function () { montrerSigne(null); });
+  // etiquettes NGF a cote des points mesures
+  var etiqM = [];
+  function etiquetteNGF(v) {
+    var d = document.createElement('div');
+    d.style.cssText = 'position:absolute;pointer-events:none;z-index:4;font:600 12px Segoe UI,Arial;' +
+      'color:#fff;background:#c01818;padding:1px 5px;border-radius:3px;white-space:nowrap';
+    d.textContent = ngf(v); hote.appendChild(d);
+    etiqM.push({ d: d, v: v.clone() });
+  }
+  function majEtiquettesNGF() {
+    etiqM.forEach(function (o) {
+      var s = versEcran(o.v);
+      o.d.style.display = s.z > 1 ? 'none' : 'block';
+      o.d.style.left = (s.x + 8) + 'px'; o.d.style.top = (s.y - 22) + 'px';
+    });
+  }
+
+  var bas = null;
+  rendu.domElement.addEventListener('pointerdown', function (ev) { bas = [ev.clientX, ev.clientY]; });
+  rendu.domElement.addEventListener('pointerup', function (ev) {
+    if (!bas || Math.abs(ev.clientX - bas[0]) + Math.abs(ev.clientY - bas[1]) > 4 || ev.button !== 0) return;
+    if (modeMesure) {
+      var ac = accrocher(ev);
+      if (!ac) return;
+      if (pts.length === 2) viderMesure();
+      pts.push(ac.point.clone());
+      var s = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshBasicMaterial({ color: 0xd02020, depthTest: false }));
+      s.position.copy(ac.point); s.renderOrder = 11; scene.add(s); marques.push(s);
+      etiquetteNGF(ac.point);
+      if (pts.length === 1) pivoterSur(ac.point);   // l'orbite tourne autour du 1er point
+      if (pts.length === 2) {
+        var l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+          new THREE.LineBasicMaterial({ color: 0xd02020, depthTest: false }));
+        l.renderOrder = 11; scene.add(l); marques.push(l);
+        var d = pts[0].distanceTo(pts[1]), dz = Math.abs(pts[1].z - pts[0].z),
+            dh = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        boiteM.innerHTML = d.toFixed(2) + ' m <small style="font-weight:400">(horiz. ' + dh.toFixed(2) +
+          ' · vert. ' + dz.toFixed(2) + ')</small><br><small style="font-weight:400">P1 ' + ngf(pts[0]) +
+          ' · P2 ' + ngf(pts[1]) + '</small>';
+      } else boiteM.innerHTML = 'P1 ' + ngf(pts[0]) + '<br><small style="font-weight:400">cliquez le 2e point (ou fermez : Mesurer)</small>';
+      return;
+    }
+    var h = viser(ev);
+    if (!h) { surligner(null, null); return; }
+    var gr = h.object.userData.groupe, el = elementDe(gr, h.faceIndex);
+    surligner(gr, el);
+    if (el) pivoterSur(centreElement(gr, el));
+  });
+
+  // --- pivot de l'orbite sur l'element selectionne (comme les vues 3D Revit) ---
+  // La camera reste en place et se tourne en douceur vers le centre de l'element,
+  // qui devient le point autour duquel on tourne et on zoome. « Recentrer » revient
+  // au centre de la maquette.
+  function centreElement(gr, e) {
+    var a = gr.mesh.geometry.attributes.position.array, b = new THREE.Box3(), v = new THREE.Vector3();
+    for (var i = e[1] * 9; i < (e[1] + e[2]) * 9; i += 3) b.expandByPoint(v.set(a[i], a[i + 1], a[i + 2]));
+    return b.getCenter(new THREE.Vector3());
+  }
+  var animPivot = null;
+  function pivoterSur(c) {
+    animPivot = { t0: performance.now(), a: ctrl.target.clone(), b: c.clone() };
+  }
+  var marquePivot = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0x2ca02c, transparent: true, opacity: 0.8, depthTest: false }));
+  marquePivot.renderOrder = 12; marquePivot.visible = false; scene.add(marquePivot);
+  ctrl.addEventListener('start', function () { marquePivot.visible = true; });
+  ctrl.addEventListener('end', function () { marquePivot.visible = false; });
+  function animerPivot() {
+    if (animPivot) {
+      var k = Math.min(1, (performance.now() - animPivot.t0) / 350); k = k * k * (3 - 2 * k);
+      ctrl.target.lerpVectors(animPivot.a, animPivot.b, k);
+      if (k >= 1) animPivot = null;
+    }
+    if (marquePivot.visible) {   // taille constante a l'ecran
+      marquePivot.position.copy(ctrl.target);
+      marquePivot.scale.setScalar(cam.position.distanceTo(ctrl.target) * 0.008);
+    }
+  }
+
+  function taille() {
+    var w = hote.clientWidth, h = hote.clientHeight;
+    rendu.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', taille); taille();
+  // Cube de vue (comme Revit) : faces, aretes, coins = vues calees sur les AXES DE LA
+  // MAQUETTE (0, 45, 90 deg...), pas sur le nord. L'anneau dessous porte le nord
+  // geographique (D.nord, degres depuis +X du repere Revit) avec N / E / S / O.
+  var cubeHote = document.getElementById('cube');
+  var cTaille = function () { return cubeHote.clientWidth || 130; };
+  var cr = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  cr.setPixelRatio(window.devicePixelRatio);
+  cubeHote.appendChild(cr.domElement);
+  var cs = new THREE.Scene(), cc = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+  cs.add(new THREE.HemisphereLight(0xffffff, 0x9098a0, 1.05));
+  function etiquette(txt, fond, coul, px, l, ht) {
+    var c = document.createElement('canvas'); c.width = l || 256; c.height = ht || 256;
+    var g = c.getContext('2d');
+    if (fond) { g.fillStyle = fond; g.fillRect(0, 0, c.width, c.height);
+                g.strokeStyle = '#8a94a0'; g.lineWidth = 6; g.strokeRect(3, 3, c.width - 6, c.height - 6); }
+    g.fillStyle = coul; g.font = '700 ' + px + 'px Segoe UI, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(txt, c.width / 2, c.height / 2);
+    var t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+  }
+  var FACES = [   // normale, haut du texte, libelle (repere Revit : Avant = -Y)
+    [[1, 0, 0], [0, 0, 1], 'DROITE'], [[-1, 0, 0], [0, 0, 1], 'GAUCHE'],
+    [[0, 1, 0], [0, 0, 1], 'ARRIÈRE'], [[0, -1, 0], [0, 0, 1], 'AVANT'],
+    [[0, 0, 1], [0, 1, 0], 'HAUT'], [[0, 0, -1], [0, -1, 0], 'BAS']];
+  var cubeFaces = [], cubeG = new THREE.Group(); cs.add(cubeG);
+  FACES.forEach(function (f) {
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshLambertMaterial({ map: etiquette(f[2], '#eef1f4', '#3a4450', f[2].length > 6 ? 44 : 52) }));
+    var n = new THREE.Vector3().fromArray(f[0]);
+    m.position.copy(n).multiplyScalar(0.5); m.up.fromArray(f[1]); m.lookAt(n);
+    cubeG.add(m); cubeFaces.push(m);
+  });
+  var cubeSurv = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ color: 0x2f6fb0, transparent: true, opacity: 0.35, depthTest: false }));
+  cubeSurv.visible = false; cubeSurv.renderOrder = 2; cs.add(cubeSurv);
+  if (typeof D.nord === 'number') {
+    var anneau = new THREE.Mesh(new THREE.RingGeometry(0.86, 1.0, 72),
+      new THREE.MeshBasicMaterial({ color: 0x9aa3ad, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+    anneau.position.z = -0.5; cs.add(anneau);
+    [['N', 0, '#c03030'], ['E', -90, '#3a4450'], ['S', 180, '#3a4450'], ['O', 90, '#3a4450']].forEach(function (L) {
+      var a = (D.nord + L[1]) * Math.PI / 180;
+      var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: etiquette(L[0], null, L[2], 170) }));
+      sp.scale.set(0.5, 0.5, 1); sp.position.set(1.22 * Math.cos(a), 1.22 * Math.sin(a), -0.5); cs.add(sp);
+    });
+  }
+  cubeHote.style.display = 'block';
+  var cRay = new THREE.Raycaster(), cSouris = new THREE.Vector2();
+  function cubeDirection(ev) {      // face / arete / coin vise -> direction (26 possibles)
+    var r = cr.domElement.getBoundingClientRect();
+    cSouris.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    cRay.setFromCamera(cSouris, cc);
+    var h = cRay.intersectObjects(cubeFaces, false)[0];
+    if (!h) return null;
+    var p = h.point, b = 0.5 - 0.17, d = new THREE.Vector3(
+      Math.abs(p.x) > b ? Math.sign(p.x) : 0, Math.abs(p.y) > b ? Math.sign(p.y) : 0, Math.abs(p.z) > b ? Math.sign(p.z) : 0);
+    return d.lengthSq() ? d : null;
+  }
+  cr.domElement.addEventListener('pointermove', function (ev) {
+    var d = cubeDirection(ev);
+    cubeSurv.visible = !!d;
+    if (d) {   // zone survolee : face (carre), arete ou coin (petit carre)
+      var n = (Math.abs(d.x) + Math.abs(d.y) + Math.abs(d.z));
+      var s = n === 1 ? 0.66 : 0.34;
+      cubeSurv.scale.set(s, s, 1);
+      cubeSurv.position.copy(d).multiplyScalar(n === 1 ? 0.505 : 0.42);
+      cubeSurv.up.set(0, 0, 1); if (Math.abs(d.z) === 1 && n === 1) cubeSurv.up.set(0, 1, 0);
+      cubeSurv.lookAt(d.clone().multiplyScalar(2));
+    }
+  });
+  cr.domElement.addEventListener('pointerleave', function () { cubeSurv.visible = false; });
+  cr.domElement.addEventListener('click', function (ev) { var d = cubeDirection(ev); if (d) orienter(d); });
+  var anim = null;
+  function orienter(dir) {
+    dir = dir.clone().normalize();
+    if (Math.abs(dir.z) > 0.999) dir.set(0, -0.0015, dir.z).normalize();   // dessus/dessous : Avant en bas
+    var v0 = cam.position.clone().sub(ctrl.target);
+    anim = { t0: performance.now(), d: v0.length(), v0: v0.normalize(),
+             q: new THREE.Quaternion().setFromUnitVectors(v0.clone(), dir) };
+  }
+  var qId = new THREE.Quaternion(), qT = new THREE.Quaternion();
+  function animer() {
+    if (anim) {
+      var k = Math.min(1, (performance.now() - anim.t0) / 450); k = k * k * (3 - 2 * k);
+      qT.slerpQuaternions(qId, anim.q, k);
+      cam.position.copy(ctrl.target).add(anim.v0.clone().applyQuaternion(qT).multiplyScalar(anim.d));
+      if (k >= 1) anim = null;
+    }
+  }
+  function majCube() {
+    var t = cTaille();
+    if (cr.domElement.width !== Math.round(t * cr.getPixelRatio())) cr.setSize(t, t);
+    cc.position.copy(cam.position).sub(ctrl.target).normalize().multiplyScalar(5.6);
+    cc.up.copy(cam.up); cc.lookAt(0, 0, 0);
+    cr.render(cs, cc);
+  }
+  (function boucle() { requestAnimationFrame(boucle); animer(); animerPivot(); majPoignees(); majBouchons(); ctrl.update(); rendu.render(scene, cam); majEtiquettesNGF(); majCube(); })();
+}
+</script>
+</body>
+</html>
